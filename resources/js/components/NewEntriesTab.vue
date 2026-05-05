@@ -39,8 +39,9 @@ function makeRow() {
 
 const rows = ref([makeRow()])
 
-// Track refs to first field of each row for focus management
+// Track refs per row for focus management
 const firstFieldRefs = ref([])
+const hoursFieldRefs = ref([])
 
 watch(() => props.selectedCompany, async (companyId) => {
     for (const row of rows.value) {
@@ -92,20 +93,47 @@ async function onEmployeeChange(i, employeeId) {
     row.loadingProjects = false
 }
 
+function cloneRow(source) {
+    return {
+        company_id: source.company_id,
+        entry_date: source.entry_date,
+        employee_id: source.employee_id,
+        project_id: source.project_id,
+        task_id: source.task_id,
+        hours: '',
+        employees: source.employees,
+        projects: source.projects,
+        tasks: source.tasks,
+        errors: {},
+        loadingEmployees: false,
+        loadingProjects: false,
+        loadingTasks: false,
+    }
+}
+
 function addRow() {
     const prev = rows.value.length > 0 ? rows.value[rows.value.length - 1] : null
-    const newRow = makeRow()
-
-    if (prev && props.selectedCompany) {
-        newRow.employees = prev.employees
-        newRow.tasks = prev.tasks
-    }
+    const newRow = prev ? cloneRow(prev) : makeRow()
 
     rows.value.push(newRow)
 
     nextTick(() => {
         const idx = rows.value.length - 1
-        firstFieldRefs.value[idx]?.focus()
+        // If all fields pre-filled, focus Hours directly; otherwise focus first field
+        if (newRow.task_id) {
+            hoursFieldRefs.value[idx]?.focus()
+        } else {
+            firstFieldRefs.value[idx]?.focus()
+        }
+    })
+}
+
+function duplicateRow(i) {
+    const newRow = cloneRow(rows.value[i])
+    rows.value.splice(i + 1, 0, newRow)
+
+    nextTick(() => {
+        hoursFieldRefs.value[i + 1]?.focus()
     })
 }
 
@@ -261,6 +289,7 @@ function onGlobalKeydown(e) {
                         <!-- Hours -->
                         <td class="px-2 py-1.5 min-w-[90px]">
                             <input
+                                :ref="el => { if (el) hoursFieldRefs[i] = el }"
                                 type="text"
                                 :value="row.hours"
                                 placeholder="HH:MM"
@@ -272,14 +301,24 @@ function onGlobalKeydown(e) {
                             <p v-if="row.errors.hours" class="mt-0.5 text-xs text-red-600">{{ row.errors.hours }}</p>
                         </td>
 
-                        <!-- Remove -->
+                        <!-- Actions -->
                         <td class="px-2 py-1.5 text-center">
-                            <button
-                                tabindex="-1"
-                                class="text-gray-400 hover:text-red-500 text-xl leading-none"
-                                @click="removeRow(i)"
-                                aria-label="Remove row"
-                            >×</button>
+                            <div class="flex items-center justify-center gap-1">
+                                <button
+                                    tabindex="-1"
+                                    class="text-gray-400 hover:text-blue-500 text-base leading-none"
+                                    title="Duplicate row"
+                                    aria-label="Duplicate row"
+                                    @click="duplicateRow(i)"
+                                >⊕</button>
+                                <button
+                                    tabindex="-1"
+                                    class="text-gray-400 hover:text-red-500 text-xl leading-none"
+                                    title="Remove row"
+                                    aria-label="Remove row"
+                                    @click="removeRow(i)"
+                                >×</button>
+                            </div>
                         </td>
                     </tr>
                 </tbody>
@@ -306,7 +345,7 @@ function onGlobalKeydown(e) {
                 {{ submitting ? 'Saving…' : 'Submit' }}
             </button>
 
-            <span class="text-xs text-gray-400">Ctrl+Enter to submit · Enter on last Hours field adds a row</span>
+            <span class="text-xs text-gray-400">Ctrl+Enter to submit · ⊕ duplicates a row · + Add Row copies last row</span>
         </div>
     </div>
 </template>
