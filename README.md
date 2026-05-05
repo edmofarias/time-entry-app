@@ -143,3 +143,20 @@ docker compose up -d --build
 - Node 22 (Alpine) running Vite for the frontend
 - Eloquent ORM, Form Requests, API Resources
 - PHPUnit 12 for automated tests
+
+## Performance Considerations
+### Which API responses should be cached?
+
+I believe the /companies endpoint, which lists all companies, should be cached. Since companies are not created or updated frequently, we could define a TTL of 30 minutes or 1 hour for refreshing the data from the database.
+
+A good improvement would be to introduce a CompanyRepository responsible for retrieving data either from the cache or the database. This keeps the caching logic centralized and ensures consistency. The repository should then be used across all places where companies are listed, improving performance and maintaining a clean separation of concerns.
+
+
+### Are dropdown options being loaded efficiently?
+
+Dropdown options can be optimized in several ways depending on the data size and how frequently it changes.
+I would implement caching on the API side, using a TTL (for example, 30–60 minutes) to avoid unnecessary database queries. I should use client-side caching, storing the results in memory (or state management like Pinia or backend cache using Redis) to prevent repeated API calls. Other solutions could be implement a dedicated endpoint that returns only the required data for dropdowns (lightweight payload).
+
+### How would this behave with many companies, employees, projects, tasks, and time entries?
+
+One approach is to introduce asynchronous processing using a message broker like RabbitMQ or Kafka. Instead of handling all operations synchronously during the request, we can publish events (e.g., creating time entries) to a queue, and process them in the background using workers. This reduces response time and improves user experience.
